@@ -36,6 +36,9 @@ EXPECTED_KINDS = {
 CALCULATION_MARKERS = (
     "增加", "减少", "差额", "相差", "比例", "占比", "较上年", "同比",
 )
+EXTERNAL_MARKET_TERMS = (
+    "收盘价", "总市值", "现货价", "股价", "成交量", "涨跌幅",
+)
 CALIBER_MARKERS = (
     "合并", "母公司", "主要会计数据", "利润表", "资产负债表",
     "分产品", "分地区", "分季度",
@@ -452,6 +455,34 @@ def _metrics_by_company(question: str, companies: List[str],
     return assigned
 
 
+def _contract_metrics(question: str, metrics: Sequence[str]) -> List[str]:
+    """Drop unsupported clauses while preserving meaningful metric qualifiers.
+
+    ``extract_facets`` intentionally keeps unknown terms such as "茅台酒" so the
+    evidence contract can retain a product qualifier.  The same fallback also
+    captures conversational clauses ("另外给出苹果公司") and market-data asks
+    that cannot be supplied by an annual report.  Those terms must not be
+    merged into an otherwise valid financial metric.
+    """
+    cleaned: List[str] = []
+    for metric in metrics or []:
+        text = str(metric or "").strip()
+        if not text:
+            continue
+        if any(term in text for term in EXTERNAL_MARKET_TERMS):
+            continue
+        if text.endswith("公司"):
+            continue
+        # A non-corpus entity immediately followed by a year is a conversational
+        # clause, not a metric qualifier ("字节跳动2024年研发费用").
+        if re.search(
+                re.escape(text) + r"\s*20\d{2}\s*年", question or ""):
+            continue
+        if text not in cleaned:
+            cleaned.append(text)
+    return cleaned
+
+
 def _group_metric_slots(question: str, company: str,
                         metrics: List[str]) -> List[Optional[str]]:
     if len(metrics) <= 1:
@@ -505,7 +536,10 @@ def build_obligations(question: str,
     facets = facets or extract_facets(question)
     companies = [str(item) for item in facets.get("companies") or []]
     years = [int(item) for item in facets.get("years") or []]
-    metrics = [str(item) for item in facets.get("keywords") or []]
+    metrics = _contract_metrics(
+        question,
+        [str(item) for item in facets.get("keywords") or []]
+    )
 
     if not companies and not years:
         return []
@@ -637,6 +671,56 @@ def hit_matches_obligation(hit: Dict[str, Any],
     return True
 
 
+def obligation_match_quality(hit: Dict[str, Any],
+                             obligation: EvidenceObligation) -> float | None:
+    """Rank an already-matching chunk by metric/table-row evidence quality.
+
+    A document can contain the requested metric in several tables or prose
+    sections.  The first coarse match is not necessarily the precise row the
+    answer needs.  Prefer the requested metric spelling over an alias, a
+    table-like local context, a short metric-to-number distance, and finally an
+    earlier source offset as the deterministic tie-breaker.
+    """
+    if not hit_matches_obligation(hit, obligation):
+        return None
+    content = normalize(hit.get("content") or "")
+    metric = str(obligation.metric or "")
+    terms = [metric]
+    terms.extend(METRIC_TERM_ALIASES.get(metric, ()))
+    exact = normalize(metric)
+    table_markers = (
+        "主要会计数据", "合并利润表", "合并资产负债表", "财务报表附注",
+        "利润表", "资产负债表", "附注", "单位", "项目",
+    )
+    best = -1.0
+    for term in terms:
+        normalized = normalize(term)
+        if not normalized:
+            continue
+        position = content.find(normalized)
+        if position < 0:
+            continue
+        tail = content[position + len(normalized):position + len(normalized) + 180]
+        number = re.search(r"-?\d[\d,]{2,}(?:\.\d+)?", tail)
+        if number is None:
+            continue
+        local = content[max(0, position - 100):position + 300]
+        marker_bonus = sum(25 for marker in table_markers
+                           if normalize(marker) in local)
+        numeric_density = min(
+            len(re.findall(r"-?\d[\d,]{2,}(?:\.\d+)?", local)), 8
+        )
+        exact_bonus = 120 if normalized == exact else 0
+        distance_penalty = min(number.start(), 180)
+        start_offset = int(hit.get("start_offset") or 0)
+        score = (
+            1000 - distance_penalty + marker_bonus + numeric_density * 6
+            + exact_bonus - min(start_offset / 10000, 20)
+        )
+        best = max(best, score)
+    return best if best >= 0 else None
+
+
 def _route_ids(hit: Dict[str, Any]) -> List[str]:
     raw = hit.get("retrieval_routes") or hit.get("route_ids") or []
     if isinstance(raw, str):
@@ -710,6 +794,10 @@ def assess_obligations(
 
         matched = [hit for hit in hits or []
                    if hit_matches_obligation(hit, obligation)]
+        matched.sort(
+            key=lambda hit: obligation_match_quality(hit, obligation) or 0.0,
+            reverse=True,
+        )
         documents = sorted({
             _hit_facets(hit).get("document_id") for hit in matched
             if _hit_facets(hit).get("document_id")
@@ -799,9 +887,11 @@ def preserve_obligation_evidence(
     """Append route candidates that satisfy obligations lost by global top-k.
 
     The reranker operates on a globally truncated pool. A route can therefore
-    contain the one chunk needed for an obligation while that chunk falls just
-    outside the merged top-k. We keep the route-ranked candidate for exactly
-    those missing slots; this is additive and does not disturb the normal order.
+    contain the best chunk for an obligation while that chunk falls outside the
+    merged top-k.  Global coverage alone is insufficient: another chunk in the
+    same document may mention the metric in prose and still not contain the
+    exact table row.  Keep one route-ranked candidate per obligation, even when
+    the current global hits are already considered "covered".
     """
     parsed = [
         item if isinstance(item, EvidenceObligation)
@@ -809,22 +899,49 @@ def preserve_obligation_evidence(
         for item in obligations or []
     ]
     merged = list(hits or [])
-    assessment = assess_obligations(merged, parsed)
-    missing_ids = set(assessment["missing"])
     positions = {
         str(hit.get("chunk_id") or hit.get("vector_id")): index
         for index, hit in enumerate(merged)
     }
     added: List[str] = []
     routes = list(route_hits or [])
-    for obligation in parsed:
-        if obligation.obligation_id not in missing_ids:
-            continue
-        for route in routes:
-            for candidate in route.get("hits") or []:
+    for route in routes:
+        route_obligation_ids = {
+            str(item) for item in route.get("obligation_ids") or []
+        }
+        scoped = (
+            [
+                obligation for obligation in parsed
+                if obligation.obligation_id in route_obligation_ids
+            ]
+            if route_obligation_ids else parsed
+        )
+        for obligation in scoped:
+            candidates = [
+                candidate for candidate in route.get("hits") or []
+                if hit_matches_obligation(candidate, obligation)
+            ]
+            if not candidates:
+                continue
+            best = max(
+                candidates,
+                key=lambda candidate: (
+                    obligation_match_quality(candidate, obligation) or 0.0
+                ),
+            )
+            # Keep both the route's first coarse match and the highest-quality
+            # table-row candidate.  Replacing the former outright caused
+            # regressions when two overlapping chunks both represented valid
+            # evidence for different calibers.
+            selected = [candidates[0]]
+            if (
+                str(best.get("chunk_id") or best.get("vector_id"))
+                != str(candidates[0].get("chunk_id")
+                       or candidates[0].get("vector_id"))
+            ):
+                selected.append(best)
+            for candidate in selected:
                 key = str(candidate.get("chunk_id") or candidate.get("vector_id"))
-                if not hit_matches_obligation(candidate, obligation):
-                    continue
                 if key in positions:
                     current = merged[positions[key]]
                     if hit_matches_obligation(current, obligation):
@@ -836,14 +953,13 @@ def preserve_obligation_evidence(
                     ) | set(candidate.get("retrieval_routes") or []))
                     copied["obligation_fill"] = obligation.obligation_id
                     merged[positions[key]] = copied
-                    added.append(obligation.obligation_id)
-                    break
+                    if obligation.obligation_id not in added:
+                        added.append(obligation.obligation_id)
+                    continue
                 copied = dict(candidate)
                 copied["obligation_fill"] = obligation.obligation_id
                 merged.append(copied)
                 positions[key] = len(merged) - 1
-                added.append(obligation.obligation_id)
-                break
-            if obligation.obligation_id in added:
-                break
+                if obligation.obligation_id not in added:
+                    added.append(obligation.obligation_id)
     return merged, added

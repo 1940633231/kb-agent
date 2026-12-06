@@ -34,23 +34,32 @@
 
 ## 前后对比
 
-基线和修复后报告使用同一套最终评分器重评：
+基线、上一轮修复和最新报告使用同一套最终评分器：
 
-| 指标 | 基线 | 修复后 |
-|---|---:|---:|
-| `fully_correct` | 3/40 | 6/40 |
-| `partially_correct` | 16/40 | 15/40 |
-| `incorrect` | 6/40 | 5/40 |
-| `correctly_refused` | 5/40 | 5/40 |
-| `wrongly_refused` | 10/40 | 9/40 |
-| `wrong_refusal_rate` | 0.2857 | 0.2571 |
-| `evidence_binding_rate` | 0.3714 | 0.4571 |
-| `expected_value_presence_rate` | 0.6200 | 0.6400 |
-| `citation_chunk_coverage_rate` | 0.1429 | 0.1714 |
+| 指标 | 基线 | 上一轮修复 | 最新 |
+|---|---:|---:|---:|
+| `fully_correct` | 3/40 | 6/40 | 15/40 |
+| `partially_correct` | 16/40 | 15/40 | 14/40 |
+| `incorrect` | 6/40 | 5/40 | 4/40 |
+| `correctly_refused` | 5/40 | 5/40 | 5/40 |
+| `wrongly_refused` | 10/40 | 9/40 | 2/40 |
+| `wrong_refusal_rate` | 0.2857 | 0.2571 | 0.0571 |
+| `evidence_binding_rate` | 0.3714 | 0.4571 | 0.8286 |
+| `expected_value_presence_rate` | 0.6200 | 0.6400 | 0.8600 |
+| `citation_chunk_coverage_rate` | 0.1429 | 0.1714 | 0.3143 |
 
-分组结果中，别名题从 `0 full / 5 wrongly_refused` 变为
-`3 full / 2 wrongly_refused`；跨页题从 `1 full + 4 incorrect` 变为
-`1 full + 1 partial + 3 incorrect`。这些是场景级诊断，不是稳定的泛化估计。
+最新分组结果：
+
+| 场景 | 结果 |
+|---|---|
+| 别名 | `5 full` |
+| 同公司多年份 | `4 full + 1 incorrect` |
+| 正文/表格交叉核对 | `2 full + 2 partial + 1 wrongly_refused` |
+| 跨页表格 | `2 full + 2 partial + 1 incorrect` |
+| 多口径 | `2 full + 2 incorrect + 1 wrongly_refused` |
+| mixed / partial / 纯拒答 | 分别为 `5 partial / 5 partial / 5 correctly_refused` |
+
+这些是场景级诊断，不是稳定的泛化估计。
 
 ## 发现
 
@@ -58,20 +67,21 @@
    公司/年份/指标/数值联合校验后，`0.6603` 只能解释为开发集上的自动代理
    命中率，不能解释为真实业务正确率。
 2. 别名归一化是有效的边界改造：`茅台/美的/顺丰/海康/平安` 被路由到正式
-   公司名后，别名组的绑定率和完整率都上升，但“美的研发费用”等仍在
-   口径/年份邻近值上发生错误拒答。
+   公司名，并补充 `研发费用/研发投入`、扣非利润等长指标别名后，最新别名组
+   达到 `5/5` 完整正确。
 3. mixed/partial 题的关键不是“答得更多”，而是把未知部分明确标为语料边界。
    当前纯未知题 5/5 正确拒答，但不支持部分仍可能在运行时 Claim 门禁中留下
    `missing_obligation` 提示；评测已经按“明确拒答”而不是按“答满”计分。
-4. 跨页剩余失败主要是精确表格 chunk 未召回、上下文压缩后证据丢失，以及
-   同一指标的正文概数/表格精确值共存。不能把这三篇论文级问题包装成已解决。
+4. 跨页和多口径仍有失败，主要来自精确表格 chunk 未召回、规则把邻近表格
+   误判为已覆盖，以及同一指标的正文概数/表格精确值共存。不能把这几个问题
+   包装成已解决。
 
 ## 面试表述
 
-> 120 题用于开发和路由消融，`0.6603` 是期望数值字符串命中的自动代理指标。
+> 120 题用于开发和路由消融，最新 `0.7587` 是期望数值字符串命中的自动代理指标。
 > 为避免把错绑算成答对，我另建了 40 题人工确认的 held-out，要求公司、年份、
 > 指标、数值和被引 chunk 联合成立；同口径重评后，完整正确从 3 题提升到
-> 6 题，绑定率从 0.3714 提升到 0.4571。剩余问题集中在跨页表格、口径选择和
+> 15 题，绑定率从 0.3714 提升到 0.8286。剩余问题集中在跨页表格、口径选择和
 > 不支持义务的显式拒答，不再继续扩题或堆功能。
 
 ## 复现
@@ -81,3 +91,8 @@
 .\.venv\Scripts\python.exe evals\run_heldout_eval.py --rescore-existing `
   --output evals\reports\heldout_40_baseline.json
 ```
+
+最新正式产物：
+
+- `evals/reports/heldout_40_latest_v3.json`
+- `evals/reports/heldout_40_latest_v3_rescored2.json`

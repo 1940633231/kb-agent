@@ -46,6 +46,9 @@ DATE_PATTERNS = (
     re.compile(r"20\d{2}-\d{1,2}-\d{1,2}"),
 )
 CITATION_REF = re.compile(r"\[\d+\]")
+INTERNAL_ID_REF = re.compile(
+    r"(?:obligation|claim|route|unsupported)-\d+", re.IGNORECASE
+)
 CLAIM_NUMBER = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
 NUMBER_UNIT = re.compile(
     r"-?\d[\d,]*(?:\.\d+)?\s*(?:亿元|万元|百万元|千元|元|%|吨)")
@@ -128,16 +131,24 @@ def _metric_terms(metric: str) -> set[str]:
     return {item for item in terms if item}
 
 
-def _unsupported_terms(item: dict[str, Any]) -> set[str]:
-    terms: set[str] = set()
+def _matches_unsupported_clause(sentence: str,
+                                item: dict[str, Any]) -> bool:
+    """Require the unsupported entity/date and metric in the same sentence.
+
+    Matching any metric term alone turns a supported company's "研发费用" row
+    into evidence against an unrelated unsupported entity in the same answer.
+    """
+    normalized = _norm(sentence)
+    metric_terms = _metric_terms(str(item.get("metric") or ""))
+    if metric_terms and not any(
+            _norm(term) in normalized for term in metric_terms):
+        return False
     if item.get("date"):
-        terms.update(_date_terms(str(item["date"])))
-        # Partial questions can refer to the same supported company twice.
-        # Date/metric terms distinguish the unsupported market-data clause.
-    elif item.get("entity"):
-        terms.add(str(item["entity"]))
-    terms.update(_metric_terms(str(item.get("metric") or "")))
-    return terms
+        date_terms = _date_terms(str(item["date"]))
+        return any(_norm(term) in normalized for term in date_terms)
+    if item.get("entity"):
+        return _norm(str(item["entity"])) in normalized
+    return bool(metric_terms)
 
 
 def _claim_numbers(text: str) -> list[str]:
@@ -145,6 +156,7 @@ def _claim_numbers(text: str) -> list[str]:
     for pattern in DATE_PATTERNS:
         cleaned = pattern.sub(" ", cleaned)
     cleaned = CITATION_REF.sub(" ", cleaned)
+    cleaned = INTERNAL_ID_REF.sub(" ", cleaned)
     numbers = list(NUMBER_UNIT.findall(cleaned))
     numbers.extend(CLAIM_NUMBER.findall(cleaned))
     filtered = []
@@ -170,10 +182,9 @@ def unsupported_results(record: dict[str, Any], answer: str,
     sentences = _sentences(answer)
     results = []
     for obligation in record.get("unsupported_obligations") or []:
-        terms = _unsupported_terms(obligation)
         matched = [
             sentence for sentence in sentences
-            if any(term in sentence for term in terms)
+            if _matches_unsupported_clause(sentence, obligation)
         ]
         leaked: list[str] = []
         for sentence in matched:

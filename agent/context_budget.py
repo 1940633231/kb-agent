@@ -333,38 +333,89 @@ def build_context_with_budget(
         token_counter,
         per_chunk_overhead=label_overhead,
     )
-    chunk_numbers = {
-        str(chunk.get("chunk_id")): index
-        for index, chunk in enumerate(final_chunks, 1)
-        if chunk.get("chunk_id")
+    def render(chunks: List[Dict[str, Any]]) -> Dict[str, Any]:
+        numbers = {
+            str(chunk.get("chunk_id")): index
+            for index, chunk in enumerate(chunks, 1)
+            if chunk.get("chunk_id")
+        }
+        results = (
+            assess_obligations(
+                chunks, parsed_obligations, question)["results"]
+            if parsed_obligations else []
+        )
+        current_checklist = _obligation_checklist(
+            parsed_obligations, results, numbers)
+        current_labels = [
+            _chunk_label(index, chunk)
+            for index, chunk in enumerate(chunks, 1)
+        ]
+        current_format_tokens = (
+            _count(token_counter, current_checklist)
+            + sum(_count(token_counter, label)
+                  for label in current_labels)
+        )
+        current_body = "\n\n".join(
+            "{}\n{}".format(label, chunk.get("content") or "")
+            for label, chunk in zip(current_labels, chunks)
+        )
+        current_text = (
+            "{}\n\n【证据】\n{}".format(current_checklist, current_body)
+            if current_checklist else current_body
+        )
+        current_evidence_tokens = sum(
+            _count(token_counter, chunk.get("content") or "")
+            for chunk in chunks
+        )
+        current_fixed_reported = fixed_tokens + current_format_tokens
+        current_total = (
+            current_fixed_reported + question_tokens
+            + history_result["history_tokens"] + current_evidence_tokens
+            + output_tokens
+        )
+        return {
+            "chunk_numbers": numbers,
+            "checklist_results": results,
+            "checklist": current_checklist,
+            "labels": current_labels,
+            "format_tokens": current_format_tokens,
+            "body": current_body,
+            "context_text": current_text,
+            "evidence_tokens": current_evidence_tokens,
+            "fixed_reported": current_fixed_reported,
+            "total_estimate": current_total,
+        }
+
+    rendered = render(final_chunks)
+    # The reserve above is intentionally cheap, but checklist labels vary with
+    # metric length.  Enforce the final budget exactly: drop lowest-priority
+    # non-critical chunks first, then critical chunks only if unavoidable.
+    trimmed_for_budget = 0
+    critical_ids = {
+        str(item.get("chunk_id")) for item in critical["chunks"]
+        if item.get("chunk_id")
     }
-    checklist_results = (
-        assess_obligations(
-            final_chunks, parsed_obligations, question)["results"]
-        if parsed_obligations else []
-    )
-    checklist = _obligation_checklist(
-        parsed_obligations, checklist_results, chunk_numbers)
-    labels = [
-        _chunk_label(index, chunk)
-        for index, chunk in enumerate(final_chunks, 1)
-    ]
-    format_tokens = (
-        _count(token_counter, checklist)
-        + sum(_count(token_counter, label) for label in labels)
-    )
-    body = "\n\n".join(
-        "{}\n{}".format(label, chunk.get("content") or "")
-        for label, chunk in zip(labels, final_chunks)
-    )
-    context_text = (
-        "{}\n\n【证据】\n{}".format(checklist, body) if checklist else body
-    )
-    fixed_reported = fixed_tokens + format_tokens
-    total_estimate = (
-        fixed_reported + question_tokens
-        + history_result["history_tokens"] + evidence_tokens + output_tokens
-    )
+    while rendered["total_estimate"] > max_tokens and final_chunks:
+        removable = next(
+            (index for index in range(len(final_chunks) - 1, -1, -1)
+             if str(final_chunks[index].get("chunk_id")) not in critical_ids),
+            None,
+        )
+        if removable is None:
+            removable = len(final_chunks) - 1
+        final_chunks.pop(removable)
+        trimmed_for_budget += 1
+        rendered = render(final_chunks)
+
+    chunk_numbers = rendered["chunk_numbers"]
+    checklist_results = rendered["checklist_results"]
+    checklist = rendered["checklist"]
+    labels = rendered["labels"]
+    format_tokens = rendered["format_tokens"]
+    context_text = rendered["context_text"]
+    fixed_reported = rendered["fixed_reported"]
+    evidence_tokens = rendered["evidence_tokens"]
+    total_estimate = rendered["total_estimate"]
     overflow = total_estimate > max_tokens
     missing_in_context = [
         item["obligation_id"] for item in checklist_results
@@ -382,7 +433,8 @@ def build_context_with_budget(
         "reserved_output_tokens": output_tokens,
         "skipped_history_turns": history_result["skipped_history_turns"],
         "skipped_evidence_chunks": (
-            int(context_stats.get("skipped_count") or 0) + removed),
+            int(context_stats.get("skipped_count") or 0) + removed
+            + trimmed_for_budget),
         "required_evidence_tokens": critical["tokens"],
         "missing_obligations_in_context": missing_in_context,
         "budget_overflow": overflow,

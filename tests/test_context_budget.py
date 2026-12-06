@@ -118,6 +118,31 @@ def test_multi_document_evidence_is_kept_when_budget_allows():
     assert result["budget"]["budget_overflow"] is False
 
 
+def test_long_obligation_checklist_never_exceeds_final_budget():
+    question = (
+        "美的集团2024年归属于上市公司股东的净利润和"
+        "扣除非经常性损益后的净利润分别是多少千元？"
+    )
+    hits = [
+        make_hit(
+            "000333-2024",
+            "美的集团2024年年度报告 主要会计数据 "
+            "归属于上市公司股东的净利润 38,537,237 "
+            "归属于上市公司股东的扣除非经常性损益后的净利润 35,741,418",
+        )
+    ]
+    result = build_context_with_budget(
+        pipeline(360),
+        question,
+        hits,
+        obligations=build_obligations(question),
+        output_reserved_tokens=80,
+    )
+
+    assert result["budget"]["budget_overflow"] is False
+    assert result["budget"]["prompt_token_estimate"] <= 360
+
+
 def test_insufficient_output_reserve_is_reported_not_hidden():
     hit = make_hit("600519-2023", "贵州茅台2023年营业收入 147,693,604,994.14")
     result = build_context_with_budget(

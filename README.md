@@ -35,7 +35,7 @@
 | 多公司/多年份检索前路由 | 已完成 |
 | L2 / L3a / L3b 消融 | 已完成，全部验收通过 |
 | 三轮 hybrid L3b 生成 | 已完成 |
-| 生成质量优化 | 下一阶段 |
+| 生成质量优化 | 已完成本轮证据召回、绑定和上下文预算优化 |
 
 开发集和路由/生成消融统一使用：
 
@@ -63,28 +63,29 @@ manifest_sha256 = 9b91a2457f47afab5de9968f9dfebef72e72598abdf4e8a58ef95c4e1417d2
 
 三轮 hybrid L3b，每轮 120 题：
 
-> 口径：下表采集于 `a9684f1`（2026-11-10）的代码版本。之后的上下文装填、
-> 答案审计与 rerank 窗口化改动尚未重跑生成评测，这些数字不代表当前代码。
+> 口径：2026-12-06 当前代码，正式报告
+> `evals/reports/scaled_generation_final_2026-12-06.json`。
 
 | 指标 | 均值 |
 |---|---:|
-| 期望数值命中率（自动代理指标） | 0.6603 |
-| Claim 支持率 | 0.7988 |
-| Grounding 通过率 | 0.9403 |
-| 引用完整覆盖率 | 0.9930 |
+| 期望数值命中率（自动代理指标） | 0.7587 |
+| Claim 支持率 | 0.8107 |
+| Grounding 通过率 | 0.9866 |
+| 引用完整覆盖率 | 0.9866 |
 | 拒答正确率 | 1.0000 |
 | 上下文溢出率 | 0.0000 |
-| 平均秒/题 | 92.8829 |
+| 重试率 | 0.0167 |
+| 平均秒/题 | 9.6643 |
 
 分题型期望数值命中率（自动代理指标）：
 
 ```text
-fact = 0.6713
-table = 0.7593
-cross_document = 0.4889
+fact = 0.7685
+table = 0.7778
+cross_document = 0.6889
 ```
 
-生成质量仍是主要短板。详见
+生成质量较旧基线明显改善，但跨文档和精确口径仍是主要短板。详见
 [docs/generation-eval-v2.md](docs/generation-eval-v2.md)。
 
 这组结果说明：
@@ -101,18 +102,20 @@ SHA256 为 `e530a98b7d97df2fa58d71d8ad735cc20c8dab8032c09cac2f83848514e1f574`。
 
 使用同一评分器重评基线后：
 
-| 指标 | 基线 | 修复后 |
-|---|---:|---:|
-| `fully_correct` | 3/40 | 6/40 |
-| `partially_correct` | 16/40 | 15/40 |
-| `incorrect` | 6/40 | 5/40 |
-| `correctly_refused` | 5/40 | 5/40 |
-| `wrongly_refused` | 10/40 | 9/40 |
-| `evidence_binding_rate` | 0.3714 | 0.4571 |
+| 指标 | 基线 | 上一轮修复 | 最新 |
+|---|---:|---:|---:|
+| `fully_correct` | 3/40 | 6/40 | 15/40 |
+| `partially_correct` | 16/40 | 15/40 | 14/40 |
+| `incorrect` | 6/40 | 5/40 | 4/40 |
+| `correctly_refused` | 5/40 | 5/40 | 5/40 |
+| `wrongly_refused` | 10/40 | 9/40 | 2/40 |
+| `evidence_binding_rate` | 0.3714 | 0.4571 | 0.8286 |
+| `expected_value_presence_rate` | 0.6200 | 0.6400 | 0.8600 |
+| `citation_chunk_coverage_rate` | 0.1429 | 0.1714 | 0.3143 |
 
 这里的 `evidence_binding_rate` 要求公司、年份、指标和数值来自同一被引证据，
-不是“数值字符串出现率”。别名组由 `0/5` 完整正确提升到 `3/5`；跨页表格仍有
-3/5 题未答完整。详细方法和失败归因见
+不是“数值字符串出现率”。别名组达到 `5/5` 完整正确；同公司多年份达到
+`4/5`；跨页表格为 `2 full + 2 partial + 1 incorrect`。详细方法和失败归因见
 [docs/heldout-evaluation.md](docs/heldout-evaluation.md)。
 
 ## 架构
@@ -304,6 +307,47 @@ token     ->  生成文本片段
 answer    ->  最终结果
 ```
 
+### 4. PostgreSQL 切片存储
+
+切片内容与元数据可以放在 PostgreSQL，FAISS 继续负责稠密向量检索。
+PostgreSQL 中只保存与 FAISS 一致的 `vector_id`，不重复保存 512 维向量：
+
+```text
+kb.documents  公告级元数据（公司、代码、年份、标题、来源、SHA256）
+kb.chunks     切片正文、字符偏移、JSONB 元数据和 FAISS vector_id
+```
+
+当前环境使用本机 PostgreSQL 的独立数据库 `kb_agent`，不会写入 `arena`
+业务库。配置见 `.env`：
+
+```text
+POSTGRES_HOST=127.0.0.1
+POSTGRES_PORT=5432
+POSTGRES_USER=kb_agent
+POSTGRES_DB=kb_agent
+POSTGRES_SCHEMA=kb
+KB_AGENT_CHUNK_STORE=postgres
+```
+
+首次建表并全量导入：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\import_chunks_postgres.py --replace
+```
+
+不带 `--replace` 时按 `vector_id` 幂等 upsert；带 `--replace` 时只替换当前
+tenant/strategy 的切片。临时切回 `metadata.json` 可设置：
+
+```powershell
+$env:KB_AGENT_CHUNK_STORE="file"
+```
+
+本机已经编译并启用 `pgvector 0.8.7`，HNSW 与向量距离运算通过验证。当前
+仍由 FAISS 负责线上稠密召回，PostgreSQL 只保存切片；若后续把 embedding 也
+迁入 PostgreSQL，再单独增加 `embedding vector(512)` 与 HNSW 索引，不和本次
+切片持久化改造混在一起。Windows 构建与部署细节见
+[postgresql-pgvector.md](docs/postgresql-pgvector.md)。
+
 ## 评测
 
 ### 120 题集合
@@ -432,7 +476,8 @@ context_overflow_rate == 0
 .\.venv\Scripts\python.exe -m pytest tests -q -rs
 ```
 
-当前：`231 passed`（Postgres 容器已启动时）。未启动数据库时，
+当前：`230 passed, 1 skipped`（Postgres 容器已启动时；跳过项为外部
+`rag-eval` 发布包）。未启动数据库时，
 持久化相关用例会 skip，其余用例照常执行。
 
 ## 关键设计取舍
@@ -521,8 +566,8 @@ docker exec kb-agent-postgres pg_isready -U kb_agent -d kb_agent
 
 ### 为什么单题很慢
 
-主要耗时是 CPU 上的 Cross-Encoder rerank。hybrid L3b 平均约 92.88 秒/题，
-跨文档题会执行多个 route。优先优化候选池、批处理或改用远端 rerank。
+本地 CPU Cross-Encoder rerank 仍是主要耗时。当前三轮 hybrid L3b 平均约
+`9.66` 秒/题；跨文档题会执行多个 route，远端 rerank 或 GPU 批处理仍有优化空间。
 
 ## 目录
 
@@ -539,14 +584,14 @@ docs/           设计、评测、交付与历史文档
 
 ## 已知限制
 
-- 120 题的 `0.6603` 是期望数值命中的自动代理指标，不是真实业务正确率；
-  held-out 40 题修复后完整正确为 `6/40`，不能外推成泛化正确率。
-- held-out 中跨页表格仍有 `3/5` 题答不完整，剩余原因包括精确表格 chunk
-  未召回、上下文压缩后证据丢失，以及正文概数与表格精确值并存。
+- 120 题的 `0.7587` 是期望数值命中的自动代理指标，不是真实业务正确率；
+  held-out 40 题最新完整正确为 `15/40`，不能外推成泛化正确率。
+- held-out 中跨页表格仍有 1 题错误、2 题部分正确；多口径题仍有 2 题错误、
+  1 题错误拒答。剩余原因包括精确表格 chunk 未召回、表格口径消歧和跨页证据组合。
 - 别名归一化已补 `研发费用→研发投入`、`经营现金流净额` 等写法，并在判分、
-  证据义务、答案审计三处统一；尚未重跑 held-out 冻结集，不能宣称别名组已修复。
+  证据义务、答案审计三处统一；最新 held-out 冻结集中别名组为 `5/5` 完整正确。
 - 表格在 PDF 抽取后是扁平文本，行列语义仍需模型推断。
-- hybrid L3b 平均约 92.88 秒/题，瓶颈主要是 CPU reranker。
+- Claim 支持率 `0.8107` 刚超过 `0.8` 门槛，仍需继续稳定跨文档和多口径题。
 - Postgres 持久化已用 WSL2 Ubuntu 的 `kb-agent-postgres` 容器验证：跨进程
   Checkpoint 恢复与审核幂等均通过；容器未启动时仍退化到内存 Checkpointer。
 - 引用返回的 `page` 是 chunk 起始页；需要做检索页匹配时应使用
@@ -558,10 +603,10 @@ docs/           设计、评测、交付与历史文档
 
 ## 下一阶段
 
-1. 不再扩题或扩语料，只针对 held-out 失败做有边界的证据选择改造。
-2. 优先修复跨页表格精确 chunk 召回和上下文压缩后的证据保留。
-3. 把 mixed/partial 的未知义务在运行时与评测器中使用同一套拒答契约。
-4. 优化 rerank 延迟，减少跨文档题多 route 成本。
+1. 不再扩题或扩语料，只针对 held-out 剩余失败做有边界的证据选择改造。
+2. 继续处理跨页表格精确 chunk 召回和多口径表格消歧。
+3. 提升多值答案逐项输出稳定性，扩大 Claim 支持率超过 `0.8` 的安全余量。
+4. 继续优化 rerank 延迟和跨文档题多 route 成本。
 
 ## 文档索引
 

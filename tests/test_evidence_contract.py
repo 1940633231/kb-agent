@@ -13,6 +13,7 @@ from agent.evidence_contract import (  # noqa: E402
     assess_route_coverage,
     build_obligations,
     hit_matches_obligation,
+    obligation_match_quality,
     scope_supported_by_corpus,
 )
 from agent.grading import extract_facets  # noqa: E402
@@ -256,6 +257,72 @@ def test_external_market_date_is_not_an_annual_report_year():
     assert facets["years"] == ["2024"]
     assert len(obligations) == 1
     assert obligations[0].year == 2024
+
+
+def test_unsupported_market_metric_does_not_pollute_annual_report_obligation():
+    question = (
+        "长江电力2024年研发费用是多少元？"
+        "2025年6月30日收盘价是多少元？"
+    )
+    obligations = build_obligations(question)
+
+    assert [item.metric for item in obligations] == ["研发费用"]
+
+
+def test_unknown_company_filler_does_not_pollute_supported_company_metric():
+    question = (
+        "美的集团2024年研发费用是多少千元？"
+        "另外给出苹果公司2024年研发费用。"
+    )
+    obligations = build_obligations(question)
+
+    assert [(item.company, item.metric) for item in obligations] == [
+        ("美的集团", "研发费用"),
+    ]
+
+
+def test_unknown_entity_and_year_filler_does_not_become_metric_qualifier():
+    question = (
+        "海康威视2024年研发费用是多少元？"
+        "同时说明字节跳动2024年研发费用。"
+    )
+    obligations = build_obligations(question)
+
+    assert [(item.company, item.metric) for item in obligations] == [
+        ("海康威视", "研发费用"),
+    ]
+
+
+def test_long_caliber_aliases_match_table_rows():
+    question = (
+        "美的集团2024年归属于上市公司股东的净利润和"
+        "扣除非经常性损益后的净利润分别是多少千元？"
+    )
+    obligations = build_obligations(question)
+    content = (
+        "美的集团2024年年度报告 主要会计数据 "
+        "归属于上市公司股东的净利润 38,537,237 "
+        "归属于上市公司股东的扣除非经常性损益后的净利润 35,741,418"
+    )
+    table = make_hit("000333-2024", content)
+
+    assert all(hit_matches_obligation(table, item) for item in obligations)
+
+
+def test_exact_metric_table_outranks_alias_prose():
+    obligation = build_obligations(
+        "美的集团2024年的研发费用是多少千元？")[0]
+    prose = make_hit(
+        "000333-2024", "美的集团研发投入超过160亿元，同比增加10%。"
+    )
+    table = make_hit(
+        "000333-2024",
+        "主要会计数据 研发费用 16,232,771 14,583,311 11.31%",
+    )
+
+    assert obligation_match_quality(table, obligation) > (
+        obligation_match_quality(prose, obligation)
+    )
 
 
 def test_comparison_filler_does_not_become_a_metric():

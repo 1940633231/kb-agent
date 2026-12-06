@@ -9,7 +9,18 @@ from __future__ import annotations
 import hashlib
 from typing import Any, Dict, Iterable, Iterator, List
 
-COMPANY_BY_CODE = {"600519": "贵州茅台", "300750": "宁德时代", "600036": "招商银行"}
+COMPANY_BY_CODE = {
+    "000333": "美的集团",
+    "002415": "海康威视",
+    "300750": "宁德时代",
+    "600036": "招商银行",
+    "600276": "恒瑞医药",
+    "600519": "贵州茅台",
+    "600690": "海尔智家",
+    "600900": "长江电力",
+    "601088": "中国神华",
+    "601318": "中国平安",
+}
 
 
 def make_hit(document_id: str, content: str, score: float = 0.7) -> Dict[str, Any]:

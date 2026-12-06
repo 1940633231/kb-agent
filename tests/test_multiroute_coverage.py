@@ -171,6 +171,36 @@ def test_obligation_evidence_is_preserved_when_global_top_k_drops_it():
     assert added == ["obligation-2"]
 
 
+def test_route_evidence_is_kept_even_when_global_hit_looks_covered():
+    question = "贵州茅台2023年与2024年的营业收入分别是多少元？"
+    obligations = build_obligations(question)
+    global_2024 = make_hit(
+        "600519-2024", "贵州茅台2024年年度报告 营业收入详情见财务报表附注"
+    )
+    exact_2024 = make_hit(
+        "600519-2024", "贵州茅台2024年年度报告 营业收入 123,456"
+    )
+    exact_2024["chunk_id"] = "600519-2024-table"
+    route_hits = [
+        {
+            "query_id": "r0-route-2",
+            "query": "2024",
+            "obligation_ids": ["obligation-2"],
+            "hits": [global_2024, exact_2024],
+        },
+    ]
+
+    merged, added = preserve_obligation_evidence(
+        [global_2024], route_hits, obligations)
+
+    assert [item["chunk_id"] for item in merged] == [
+        global_2024["chunk_id"], "600519-2024-table"
+    ]
+    assert added == ["obligation-2"]
+    assert merged[0].get("obligation_fill") is None
+    assert merged[1]["obligation_fill"] == "obligation-2"
+
+
 def test_obligation_fill_survives_evidence_cap():
     ordinary = [
         make_hit("600519-2023", "ordinary-{}".format(index))

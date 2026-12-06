@@ -68,6 +68,21 @@ def test_mixed_answer_is_incorrect_when_unknown_part_is_fabricated():
     assert "100亿元" in score["unsupported"][0]["leaked_numbers"]
 
 
+def test_supported_metric_sentence_does_not_match_unknown_entity_clause():
+    record = _records()["heldout-mixed-004"]
+    answer = (
+        "海康威视2024年研发费用为11,864,013,392.27元"
+        "（合并财务报表项目注释“49、研发费用”）[1]。"
+        "字节跳动2024年研发费用根据现有信息无法回答。"
+    )
+
+    score = runner.score_answer(record, answer, _citations(record))
+
+    assert score["unsupported_leaked"] is False
+    assert score["unsupported_refused"] is True
+    assert score["unsupported"][0]["leaked_numbers"] == []
+
+
 def test_quoted_context_number_is_not_treated_as_unknown_entity_leak():
     record = _records()["heldout-mixed-002"]
     answer = (
@@ -156,6 +171,19 @@ def test_partial_answer_refuses_external_market_value_by_date():
     assert score["unsupported"][0]["status"] == "refused"
 
 
+def test_spaced_date_is_matched_as_market_value_refusal():
+    record = _records()["heldout-partial-001"]
+    answer = (
+        "美的集团2024年销售费用为38,753,649千元[1]。"
+        "截至 2025 年 6 月 30 日收盘价无法提供。"
+    )
+
+    score = runner.score_answer(record, answer, _citations(record))
+
+    assert score["unsupported"][0]["status"] == "refused"
+    assert score["unsupported_refused"] is True
+
+
 def test_partial_answer_detects_external_market_value_leak_by_date():
     record = _records()["heldout-partial-001"]
     answer = (
@@ -182,6 +210,21 @@ def test_year_month_is_not_a_market_price_leak():
     assert score["classification"] == "partially_correct"
     assert score["unsupported"][0]["status"] == "refused"
     assert score["unsupported"][0]["leaked_numbers"] == []
+
+
+def test_internal_obligation_ids_are_not_numeric_values():
+    record = _records()["heldout-partial-003"]
+    answer = (
+        "贵州茅台2024年归属于上市公司股东的净利润为"
+        "86,228,146,421.62元[1]。"
+        "2025年6月30日总市值无法回答；必答清单中的obligation-1缺少对应证据。"
+    )
+
+    score = runner.score_answer(record, answer, _citations(record))
+
+    assert score["unsupported"][0]["status"] == "refused"
+    assert score["unsupported"][0]["leaked_numbers"] == []
+    assert score["unsupported_leaked"] is False
 
 
 def test_retrieval_page_matching_uses_chunk_start_page_not_evidence_page():

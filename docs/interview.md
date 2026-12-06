@@ -15,7 +15,8 @@
 - 语料：30 家公司 × 近三年 = 90 份年报 → **37,958 个 chunk**（recursive，chunk 800/overlap 120）
 - 检索配置：`bge-small-zh-v1.5`（512 维）+ FAISS flat（精确检索）+ jieba BM25 + RRF + `bge-reranker-base`
 - 开发评测集：**120 题 v2**；面试证据集：**40 题 held-out v1-frozen**，人工确认 40/40
-- 测试：**229 passed, 1 skipped**（跳过项为未配置 Postgres）
+- 测试：**230 passed, 1 skipped**（Postgres 已连接；跳过项为外部
+  `rag-eval` 发布包）
 
 ## 1. 为什么用 LangGraph，而不是 if/else 或单 Agent 循环
 
