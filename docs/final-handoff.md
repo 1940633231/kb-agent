@@ -2,7 +2,7 @@
 
 > 初始收尾：2026-11-10
 > 当前最终评测：2026-12-06
-> 分支：`codex/stage0-corpus-expansion`
+> 分支：`master`（由 `codex/stage0-corpus-expansion` 合并）
 > 当前正式报告：`evals/reports/scaled_generation_final_2026-12-06.json`
 > 数据集：`evals/golden_set_scaled_120.jsonl` v2
 > manifest SHA256：`9b91a2457f47afab5de9968f9dfebef72e72598abdf4e8a58ef95c4e1417d29f`
@@ -81,8 +81,8 @@ cross_document = 0.6889
 ## 5. 验证结果
 
 ```text
-全量业务测试：230 passed, 1 skipped
-跳过项：外部 `rag-eval` 发布包未安装
+全量业务测试：241 passed
+环境：Postgres 容器已启动，外部 `rag-eval` v0.1.1 已安装
 ```
 
 所有正式报告都包含 120 条逐题明细，三轮生成合计 360 条逐题记录。

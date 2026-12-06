@@ -476,9 +476,8 @@ context_overflow_rate == 0
 .\.venv\Scripts\python.exe -m pytest tests -q -rs
 ```
 
-当前：`230 passed, 1 skipped`（Postgres 容器已启动时；跳过项为外部
-`rag-eval` 发布包）。未启动数据库时，
-持久化相关用例会 skip，其余用例照常执行。
+当前：`241 passed`（Postgres 容器已启动、外部 `rag-eval` 已安装时）。
+未启动数据库时，持久化相关用例会 skip，其余用例照常执行。
 
 ## 关键设计取舍
 
