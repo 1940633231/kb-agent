@@ -1,4 +1,4 @@
-"""P3 scaled report contracts: repeat count, metric coverage and gate values."""
+"""P3 规模化报告契约：重复次数、指标覆盖与门禁取值。"""
 from __future__ import annotations
 
 import json

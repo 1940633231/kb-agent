@@ -1,4 +1,4 @@
-"""P2 unified budget tests using production-rag's real ContextManager."""
+"""使用 production-rag 真实 ContextManager 的 P2 统一预算测试。"""
 from __future__ import annotations
 
 import sys

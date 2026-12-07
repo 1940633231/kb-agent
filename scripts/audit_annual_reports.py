@@ -1,8 +1,7 @@
-"""Audit the annual-report corpus before rebuilding the retrieval index.
+"""在重建检索索引前审计年报语料。
 
-The audit is intentionally independent from the retrieval stack. It validates
-metadata, file integrity, PDFium readability, text volume and source markers,
-then writes a machine-readable report that can gate the ingest step.
+审计刻意与检索栈解耦。它校验 metadata、文件完整性、PDFium 可读性、
+文本量以及来源标记，随后写出可供灌库步骤做门禁的机器可读报告。
 """
 from __future__ import annotations
 
@@ -158,7 +157,7 @@ def inspect_document(entry: dict, metadata_path: Path,
                 term for term in FINANCIAL_TERMS if term in content
             ]
             checks["financial_marker"] = bool(details["financial_term_hits"])
-        except Exception as exc:  # noqa: BLE001 - recorded per document
+        except Exception as exc:  # noqa: BLE001 - 按文档记录
             details["error"] = "PDFium extraction failed: {}".format(exc)
 
     details["passed"] = all(checks.values())

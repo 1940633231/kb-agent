@@ -1,4 +1,4 @@
-"""P1 claim-level hard gate and soft review tests."""
+"""P1 claim 级别的硬门禁与软审查测试。"""
 from __future__ import annotations
 
 import sys

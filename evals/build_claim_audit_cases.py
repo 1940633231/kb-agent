@@ -1,4 +1,4 @@
-"""Generate the deterministic P1 claim-audit offline case set."""
+"""生成确定性的 P1 claim 审计离线用例集。"""
 from __future__ import annotations
 
 import json

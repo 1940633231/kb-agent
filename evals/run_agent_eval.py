@@ -91,7 +91,7 @@ def mean(values: Sequence[Optional[float]]) -> Optional[float]:
 def update_layer_matrix(path: Path, layer: str, label: str,
                         config: Dict[str, Any],
                         metrics: Dict[str, Any]) -> Dict[str, Any]:
-    """Upsert one evaluation layer without overwriting sibling ablations."""
+    """写入或更新一个评估层，不覆盖同级的消融结果。"""
     matrix: Dict[str, Any] = {}
     if path.exists():
         matrix = json.loads(path.read_text(encoding="utf-8"))

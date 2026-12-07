@@ -1,4 +1,4 @@
-"""Answer claims: small, independently auditable units of a generated answer."""
+"""答案 Claim：生成答案中可独立审计的最小单元。"""
 from __future__ import annotations
 
 import re
@@ -89,7 +89,7 @@ def _sentence_citations(sentence: str) -> List[int]:
 
 def extract_claims(answer: Optional[str],
                    question: Optional[str] = None) -> List[AnswerClaim]:
-    """Extract numeric/entity-year/citation claims while preserving text spans."""
+    """抽取数值/实体年份/引用三类 Claim，并保留文本区间。"""
     text = answer or ""
     question_facets = extract_facets(question or "")
     fallback_company = (

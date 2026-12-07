@@ -1,4 +1,4 @@
-"""Convert the kb-agent golden set into rag-eval dataset directories."""
+"""把 kb-agent 的 golden set 转换为 rag-eval 数据集目录。"""
 
 from __future__ import annotations
 

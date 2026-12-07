@@ -1,4 +1,4 @@
-"""Run the kb-agent answer judge over a rag-eval generation report."""
+"""对 rag-eval 生成报告运行 kb-agent 的答案裁判。"""
 
 from __future__ import annotations
 

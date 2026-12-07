@@ -1,4 +1,4 @@
-"""P0 multi-route provenance and completeness tests."""
+"""P0 多路由来源追踪与完整性测试。"""
 from __future__ import annotations
 
 import sys
@@ -243,8 +243,8 @@ def test_retry_targets_only_the_missing_obligation():
     def resolver(query: str):
         if "2024" in query:
             calls["2024"] += 1
-            # First attempt violates the route contract. FakeRetriever drops
-            # it; the retry for route-2 then returns the in-scope document.
+            # 首次尝试违反路由契约。FakeRetriever 会丢弃它；
+            # 之后对 route-2 的重试返回范围内文档。
             if calls["2024"] == 1:
                 return [hit("贵州茅台", "600519", 2023)]
             return [hit("贵州茅台", "600519", 2024)]

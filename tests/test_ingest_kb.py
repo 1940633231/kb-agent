@@ -1,4 +1,4 @@
-"""Annual-report loading for full and available-only index builds."""
+"""全量与仅可用索引构建时的年报加载。"""
 from __future__ import annotations
 
 import json

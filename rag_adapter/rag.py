@@ -74,7 +74,7 @@ def retrieve_multi_with_routes(
         service: RAGService, queries: List[str], top_k: int = 5,
         anchor: Optional[str] = None
         ) -> Tuple[List[Dict], List[Dict]]:
-    """Backward-compatible multi-query retrieval without document scoping."""
+    """向后兼容的多路查询检索，不做文档范围限定。"""
     ordered = [q.strip() for q in (queries or []) if q and q.strip()]
     if not ordered:
         return [], []
@@ -103,11 +103,11 @@ def retrieve_routes_with_evidence(
         route_candidate_limit: int = 50,
         strict_route_filter: bool = True,
         ) -> Tuple[List[Dict], List[Dict]]:
-    """Retrieve pre-routed company/year slices and preserve provenance.
+    """检索预先路由好的公司/年份切片，并保留来源信息。
 
-    ``document_ids`` is sent to production-rag before FAISS/BM25 retrieval and
-    is also enforced after retrieval. The second check matters because test
-    doubles, older backends, or future adapters may ignore the filter.
+    ``document_ids`` 在 FAISS/BM25 检索之前就传给 production-rag，检索之后
+    还会再校验一次。第二次校验很重要，因为测试替身、旧版后端或未来的适配器
+    可能忽略该过滤条件。
     """
     pipeline = service._pipeline  # noqa: SLF001
     normalized: List[Dict] = []
@@ -299,7 +299,7 @@ def _dedupe_keep_best(candidates: List[Dict]) -> List[Dict]:
 
 def _restore_provenance(reranked: List[Dict],
                         candidates: List[Dict]) -> List[Dict]:
-    """Reattach route metadata if a reranker returns copied hit objects."""
+    """若 reranker 返回的是复制的命中对象，则重新附上路由元数据。"""
     source_by_key = {
         str(hit.get("chunk_id") or hit.get("vector_id")): hit
         for hit in candidates or []
@@ -350,7 +350,7 @@ def accumulate_evidence(previous: List[Dict], incoming: List[Dict],
 
 def cap_evidence_preserving(candidates: List[Dict], limit: int,
                             protected_keys: set[str]) -> List[Dict]:
-    """Cap the evidence pool without dropping obligation-critical chunks."""
+    """限制证据池大小，但不丢弃对必答项至关重要的 chunk。"""
     if len(candidates) <= limit:
         return list(candidates)
     protected = [
@@ -468,8 +468,8 @@ def describe_hit(hit: Dict, offsets: Optional[Dict[str, Dict]] = None) -> Dict:
         "company": metadata.get("company"),
         "year": metadata.get("year"),
         "title": metadata.get("document_title"),
-        # Retained for compatibility. Retrieval hits have no answer literal,
-        # so this page is the chunk start, not an evidence-span page.
+        # 为兼容性保留。检索命中没有答案原文，因此这里的页码是 chunk 起始页，
+        # 而不是证据片段的页码。
         "page": chunk_start_page,
         "chunk_start_page": chunk_start_page,
         "score": hit.get("score"),

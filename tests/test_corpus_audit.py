@@ -1,4 +1,4 @@
-"""Corpus audit gate: coverage, file integrity and PDFium readability."""
+"""语料审计门禁：覆盖率、文件完整性与 PDFium 可读性。"""
 from __future__ import annotations
 
 import hashlib

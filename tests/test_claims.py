@@ -1,4 +1,4 @@
-"""P1 Claim extraction tests."""
+"""P1 Claim 抽取测试。"""
 from __future__ import annotations
 
 import sys

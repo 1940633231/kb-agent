@@ -1,4 +1,4 @@
-"""Answer prompt tuned for auditable annual-report responses."""
+"""为可审计的年报回答调优的答案提示词。"""
 from __future__ import annotations
 
 from app.generation.prompt import PromptBuilder
@@ -23,6 +23,6 @@ ANSWER_RULES = """
 
 
 class GroundedAnswerPromptBuilder(PromptBuilder):
-    """Extend the upstream prompt while keeping its history sanitization."""
+    """在保留上游提示词历史清洗逻辑的基础上扩展其内容。"""
 
     SYSTEM_PROMPT = PromptBuilder.SYSTEM_PROMPT + ANSWER_RULES

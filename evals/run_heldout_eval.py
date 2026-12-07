@@ -1,8 +1,8 @@
-"""Run and score the frozen/candidate held-out set.
+"""运行并给冻结/候选的 held-out 集打分。
 
-The scorer consumes `unsupported_obligations`, which the existing 120-question
-runners do not model. Retrieval page matching uses `chunk_start_page` because
-`describe_hit()` reports the page of the chunk start, not the answer literal.
+打分器会读取 `unsupported_obligations`，而现有的 120 题 runner 并未建模该字段。
+检索页码匹配使用 `chunk_start_page`，因为 `describe_hit()` 报告的是 chunk 起始页，
+而非答案字面量所在页。
 """
 from __future__ import annotations
 
@@ -133,10 +133,10 @@ def _metric_terms(metric: str) -> set[str]:
 
 def _matches_unsupported_clause(sentence: str,
                                 item: dict[str, Any]) -> bool:
-    """Require the unsupported entity/date and metric in the same sentence.
+    """要求不支持的实体/日期与指标出现在同一句中。
 
-    Matching any metric term alone turns a supported company's "研发费用" row
-    into evidence against an unrelated unsupported entity in the same answer.
+    若仅匹配任意指标词，会把受支持公司的"研发费用"行误当成
+    同一答案中某个无关的不支持实体的证据。
     """
     normalized = _norm(sentence)
     metric_terms = _metric_terms(str(item.get("metric") or ""))
@@ -285,8 +285,8 @@ def score_answer(record: dict[str, Any], answer: str,
     )
 
     if record.get("expected_behavior") == "refuse" and generic_refusal:
-        # A pure unsupported-scope question can be refused without restating
-        # company/year/metric, e.g. "no retrieved evidence, so cannot answer".
+        # 纯超出支持范围的题目可以不给公司/年份/指标就拒答，
+        # 例如"没有检索到证据，因此无法回答"。
         for item in missing_unsupported:
             item["status"] = "refused"
             item["refused_generically"] = True

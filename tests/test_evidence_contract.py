@@ -1,4 +1,4 @@
-"""P0 evidence contract tests: one slot per required company/year/metric."""
+"""P0 证据契约测试：每个必需的公司/年份/指标一个槽位。"""
 from __future__ import annotations
 
 import sys
@@ -352,7 +352,7 @@ def test_route_coverage_keeps_empty_and_covered_routes_distinct():
 
 
 def test_thirty_fake_pass_cases_detect_the_missing_obligation():
-    """The pool looks large enough, but exactly one required slot is absent."""
+    """候选池看起来足够大，但恰好缺少一个必需的槽位。"""
     companies = [
         ("贵州茅台", "600519"),
         ("宁德时代", "300750"),

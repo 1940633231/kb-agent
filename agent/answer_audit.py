@@ -1,4 +1,4 @@
-"""Claim-level answer audit with hard violations and soft review signals."""
+"""Claim 级答案审计：区分硬违规与软审核信号。"""
 from __future__ import annotations
 
 import re
@@ -173,7 +173,7 @@ def audit_answer(answer: Optional[str],
                  obligations: Optional[
                      Iterable[EvidenceObligation | Dict[str, Any]]] = None
                  ) -> Dict[str, Any]:
-    """Audit an answer and separate hard violations from soft warnings."""
+    """审计答案，把硬违规与软告警分开。"""
     claims = extract_claims(answer, question)
     question_facets = extract_facets(question)
     expected_companies = set(question_facets.get("companies") or [])

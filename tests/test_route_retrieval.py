@@ -1,4 +1,4 @@
-"""Route-scoped retrieval and defensive document filtering."""
+"""按路由限定范围的检索与防御性文档过滤。"""
 from __future__ import annotations
 
 import sys

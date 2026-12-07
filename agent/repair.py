@@ -144,7 +144,7 @@ def apply_claim_repairs(
         claims: List[Dict[str, Any]],
         replacements: Dict[str, str]
         ) -> tuple[str, List[str]]:
-    """Apply only the spans named by repaired claims, from end to start."""
+    """只应用被修复 Claim 指定的文本片段，从后往前替换。"""
     by_id = {
         str(item.get("claim_id")): item
         for item in claims or []
@@ -174,11 +174,11 @@ def repair_claims(
         claims: List[Dict[str, Any]],
         missing_obligations: Optional[List[Dict[str, Any]]] = None
         ) -> Dict[str, Any]:
-    """Run one claim-targeted repair and apply only returned span replacements."""
+    """执行一次针对 Claim 的修复，只应用返回的片段替换。"""
     try:
         raw = generator.generate(build_claim_repair_messages(
             question, evidence_text, draft, claims, missing_obligations))
-    except Exception:  # noqa: BLE001 - preserve the draft on external failure
+    except Exception:  # noqa: BLE001 - 外部失败时保留原稿
         return {"answer": None, "applied_claim_ids": [], "raw": None}
     replacements = _parse_claim_repairs(raw)
     if not replacements:

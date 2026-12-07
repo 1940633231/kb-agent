@@ -1,4 +1,4 @@
-"""Unified prompt/context budget across prompt, history, evidence and output."""
+"""统一 prompt/上下文预算：覆盖 prompt、历史、证据与输出。"""
 from __future__ import annotations
 
 import copy
@@ -49,7 +49,7 @@ def trim_history(
         token_counter: Any,
         max_tokens: int
         ) -> Dict[str, Any]:
-    """Keep recent complete turns within max_tokens; drop oldest first."""
+    """在 max_tokens 内保留最近的完整轮次，优先丢弃最旧的。"""
     turns = _history_turns(history)
     kept_reversed: List[List[Dict[str, str]]] = []
     used = 0
@@ -270,7 +270,7 @@ def build_context_with_budget(
         max_context_tokens: Optional[int] = None,
         output_reserved_tokens: Optional[int] = None,
         ) -> Dict[str, Any]:
-    """Build retrieval context while reserving prompt, history and output."""
+    """构建检索上下文，同时为 prompt、历史与输出预留预算。"""
     manager = pipeline.context_manager
     token_counter = getattr(manager, "token_counter", _CharCounter())
     max_tokens = int(
@@ -387,9 +387,9 @@ def build_context_with_budget(
         }
 
     rendered = render(final_chunks)
-    # The reserve above is intentionally cheap, but checklist labels vary with
-    # metric length.  Enforce the final budget exactly: drop lowest-priority
-    # non-critical chunks first, then critical chunks only if unavoidable.
+    # 上面的预留刻意保守，但清单标签会随指标长度变化。
+    # 这里精确落实最终预算：先丢弃最低优先级的非关键 chunk，
+    # 实在必要时才丢弃关键 chunk。
     trimmed_for_budget = 0
     critical_ids = {
         str(item.get("chunk_id")) for item in critical["chunks"]

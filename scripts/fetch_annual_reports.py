@@ -1,20 +1,20 @@
-"""Fetch A-share annual report PDFs from the CNINFO announcement API.
+"""从 CNINFO（巨潮资讯）公告 API 抓取 A 股年报 PDF。
 
-Data source (verified 2026-10-13):
+数据来源（2026-10-13 实测）：
     POST http://www.cninfo.com.cn/new/hisAnnouncement/query
-    - A User-Agent header is required, otherwise the request is rejected.
-    - Shanghai listings accept stock="600519,gssh0600519".
-    - Shenzhen org ids are not reliably derivable (300750 rejected every
-      prefix variant), so we query by searchkey="<company name>" instead.
-    - Each item's adjunctUrl is turned into a direct PDF link:
+    - 必须带 User-Agent 请求头，否则请求会被拒绝。
+    - 沪市股票接受 stock="600519,gssh0600519"。
+    - 深市 org id 无法可靠推导（300750 的各种前缀变体都被拒绝），
+      因此改用 searchkey="<公司名>" 查询。
+    - 每条记录的 adjunctUrl 会拼成直接下载 PDF 的链接：
       https://static.cninfo.com.cn/{adjunctUrl}
 
-Outputs:
+产物：
     data/docs/annual_reports/{ts_code}_{year}_annual_report.pdf
-    data/docs/annual_reports/metadata.json   (title / announcement id / urls /
-                                              bytes / sha256 / fetched_at)
+    data/docs/annual_reports/metadata.json   （标题 / 公告 id / url /
+                                              字节数 / sha256 / 抓取时间）
 
-Only the stdlib is used so this can run before the project venv exists.
+只使用标准库，因此可以在项目 venv 建立之前运行。
 """
 from __future__ import annotations
 
@@ -40,8 +40,8 @@ DEFAULT_TARGETS_PATH = (
     Path(__file__).resolve().parents[1] / "configs" / "cninfo_targets.json"
 )
 
-# Excluded because they are summaries, translations, corrections or interim
-# reports - we only want the full Chinese annual report of a fiscal year.
+# 排除摘要、译文、更正公告或中期报告等，
+# 只要某一财年的完整中文年度报告。
 EXCLUDE_TITLE_PARTS = (
     "摘要", "英文", "更正", "已取消", "取消", "补充", "半年", "中期",
     "季度", "H股", "A股", "公告", "关于",
@@ -77,7 +77,7 @@ def _as_bool(value: object, default: bool = True) -> bool:
 
 def load_targets(path: Path, companies: list[str] | None = None,
                  include_disabled: bool = False) -> list[dict]:
-    """Load, validate and normalize the external CNINFO target config."""
+    """加载、校验并归一化外部的 CNINFO 目标配置。"""
     payload = json.loads(path.read_text(encoding="utf-8"))
     raw_targets = payload.get("targets") if isinstance(payload, dict) else payload
     if not isinstance(raw_targets, list):
@@ -128,7 +128,7 @@ def load_targets(path: Path, companies: list[str] | None = None,
 
 
 def dedupe_documents(documents: list[dict]) -> list[dict]:
-    """Keep exactly one metadata record per (ts_code, year), last one wins."""
+    """每个 (ts_code, year) 只保留一条 metadata 记录，后出现的覆盖先出现的。"""
     by_key: dict[tuple[str, int], dict] = {}
     for document in documents or []:
         if not isinstance(document, dict):
@@ -145,7 +145,7 @@ def dedupe_documents(documents: list[dict]) -> list[dict]:
 
 
 def registered_document_available(document: dict) -> bool:
-    """A metadata record only counts as fetched when its PDF still exists."""
+    """只有当对应 PDF 仍存在时，metadata 记录才算已抓取。"""
     raw_path = str(document.get("file") or "").strip()
     if not raw_path:
         return False
@@ -157,14 +157,14 @@ def registered_document_available(document: dict) -> bool:
 
 def _request(url: str, data: bytes | None = None, retries: int = 4,
              timeout: int = 30) -> bytes:
-    """GET/POST with exponential backoff. Raises on the final failure."""
+    """带指数退避的 GET/POST，最终失败时抛异常。"""
     last_error: Exception | None = None
     for attempt in range(1, retries + 1):
         try:
             req = urllib.request.Request(url, data=data, headers=_headers())
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return resp.read()
-        except Exception as exc:  # noqa: BLE001 - retried below, surfaced at the end
+        except Exception as exc:  # noqa: BLE001 - 下面会重试，最终对外抛出
             last_error = exc
             if attempt == retries:
                 break
@@ -177,8 +177,8 @@ def _request(url: str, data: bytes | None = None, retries: int = 4,
 
 def query_announcements(target: dict, years: list[int],
                         max_pages: int = MAX_QUERY_PAGES) -> list[dict]:
-    """Return every announcement row for one company, paging as needed."""
-    del years  # title-year matching is done after the paged query
+    """返回某公司的全部公告行，必要时分页。"""
+    del years  # 标题年份匹配在分页查询之后进行
     rows: list[dict] = []
     page = 1
     stock = str(target.get("stock") or "").strip()
@@ -217,9 +217,9 @@ def query_announcements(target: dict, years: list[int],
 
 
 def pick_annual_report(rows: list[dict], year: int) -> dict | None:
-    """Pick the full Chinese annual report of `year` out of the announcement rows."""
+    """从公告行中挑出 `year` 年的完整中文年度报告。"""
     for row in rows:
-        # searchkey queries return the title with <em> highlight tags
+        # searchkey 查询返回的标题带 <em> 高亮标签
         title = re.sub(r"<[^>]+>", "", row.get("announcementTitle") or "").strip()
         if "年度报告" not in title:
             continue
@@ -313,7 +313,7 @@ def main() -> int:
         log(f"[{target['company']} {target['ts_code']}] querying announcements")
         try:
             rows = query_announcements(target, args.years, args.max_pages)
-        except Exception as exc:  # noqa: BLE001 - reported as a failure at the end
+        except Exception as exc:  # noqa: BLE001 - 最终按失败上报
             log(f"  ! query failed: {exc}")
             failures.append(_failure(target, None, "query", exc))
             continue
@@ -350,7 +350,7 @@ def main() -> int:
                     "sha256": sha256_of(dest),
                     "fetched_at": datetime.now(timezone.utc).isoformat(),
                 }
-            except Exception as exc:  # noqa: BLE001 - reported as a failure at the end
+            except Exception as exc:  # noqa: BLE001 - 最终按失败上报
                 log(f"  ! {year}: download failed: {exc}")
                 failures.append(_failure(target, year, "download", exc))
                 continue

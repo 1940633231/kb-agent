@@ -1,4 +1,4 @@
-"""Company alias normalization tests."""
+"""公司别名归一化测试。"""
 from __future__ import annotations
 
 import sys

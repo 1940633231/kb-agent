@@ -1,4 +1,4 @@
-"""Audit the scaled golden set against indexed source chunks and page offsets."""
+"""审计 scaled golden set 与已索引源 chunk、页码偏移是否一致。"""
 from __future__ import annotations
 
 import json
@@ -111,7 +111,7 @@ def audit_record(item: dict, registry_docs: dict, chunks: dict,
                 checked["pdf_page_exists_{}_{}".format(
                     document_id, page)] = bool(page_text.strip())
                 extracted_page_texts.append(page_text)
-            except Exception as exc:  # noqa: BLE001 - audit records the failure
+            except Exception as exc:  # noqa: BLE001 - 审计记录失败信息
                 risks.append(risk_reason(
                     "pdf_page_unreadable",
                     "unable to read {} page {}: {}".format(
@@ -189,7 +189,7 @@ def audit_record(item: dict, registry_docs: dict, chunks: dict,
                     if document.get("file") and unit in pdf_page_text(
                             str(document["file"]), page):
                         page_visible = True
-                except Exception:  # noqa: BLE001 - already reported above
+                except Exception:  # noqa: BLE001 - 已在上面报告
                     pass
                 for chunk in chunks.values():
                     if str(chunk.get("document_id")) != document_id:

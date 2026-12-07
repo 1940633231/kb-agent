@@ -1,4 +1,4 @@
-"""Answer prompt contract for auditable numeric responses."""
+"""可审计数值回答的答案提示词契约。"""
 from __future__ import annotations
 
 import pytest

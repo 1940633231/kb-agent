@@ -1,4 +1,4 @@
-"""Regression checks for the held-out candidate builder and frozen metadata."""
+"""held-out 候选构建器与冻结元数据的回归检查。"""
 from __future__ import annotations
 
 import hashlib
@@ -99,8 +99,8 @@ def test_heldout_source_pages_point_at_the_evidence_not_the_chunk_start():
                 "equivalent_unit", "rounded_restatement",
                 "different_caliber",
             }
-    # The evidence page must differ from the chunk start page somewhere,
-    # otherwise this dataset silently regresses to the old citation bug.
+    # 证据页必须在某处不同于片段起始页，
+    # 否则该数据集会悄悄退回到旧的引用缺陷。
     assert any(
         source["evidence_page"] != source["chunk_start_page"]
         for record in records
@@ -110,8 +110,8 @@ def test_heldout_source_pages_point_at_the_evidence_not_the_chunk_start():
 
 def test_heldout_manifest_matches_frozen_dataset_and_baseline_hashes():
     manifest = json.loads(builder.MANIFEST.read_text(encoding="utf-8"))
-    # The frozen hash is defined over canonical LF bytes so Windows checkouts
-    # and Linux CI produce the same digest.
+    # 冻结哈希基于规范化后的 LF 字节计算，使 Windows 检出
+    # 与 Linux CI 产生相同的摘要。
     digest = _canonical_sha256(builder.OUTPUT)
     baseline_digest = _canonical_sha256(builder.BASELINE)
     baseline = json.loads(builder.BASELINE.read_text(encoding="utf-8"))

@@ -1,4 +1,4 @@
-"""Behavior tests for held-out mixed/partial refusal scoring."""
+"""held-out 混合/部分拒答评分的行为测试。"""
 from __future__ import annotations
 
 import json

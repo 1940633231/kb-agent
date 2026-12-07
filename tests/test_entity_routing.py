@@ -1,4 +1,4 @@
-"""Pre-retrieval entity routing: aggregate obligations into document routes."""
+"""检索前实体路由：将义务聚合为文档路由。"""
 from __future__ import annotations
 
 import sys

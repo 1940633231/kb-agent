@@ -1,4 +1,4 @@
-"""Run P3 scaled retrieval/L3/generation reports over the 120-question set."""
+"""在 120 题集上运行 P3 的 retrieval/L3/generation 报告。"""
 from __future__ import annotations
 
 import argparse
@@ -68,12 +68,12 @@ def write_report(name: str, payload: dict) -> Path:
 
 
 def evaluation_rows(report: dict) -> list[dict]:
-    """Return per-question rows across the agent/retrieval report contracts."""
+    """按 agent/retrieval 报告的约定返回逐题结果行。"""
     return report.get("rows") or report.get("questions") or []
 
 
 def generation_answer_failures(report: dict) -> list[dict]:
-    """Return answer-level failures with enough detail for error attribution."""
+    """返回答案级失败项，细节足以用于错误归因。"""
     failures = []
     for row in evaluation_rows(report):
         if row.get("expected_behavior") != "answer":

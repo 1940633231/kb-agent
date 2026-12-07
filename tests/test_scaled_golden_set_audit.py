@@ -1,4 +1,4 @@
-"""Tests for automated scaled-golden-set source auditing."""
+"""规模化 golden set 来源自动审计的测试。"""
 from __future__ import annotations
 
 import sys

@@ -1,8 +1,7 @@
-"""Build and source-audit the 40-question held-out candidate set.
+"""构建并对 40 题 held-out 候选集做来源审计。
 
-The generated dataset remains a candidate until a human reviewer confirms it.
-This script deliberately loads raw chunks rather than model outputs so question
-selection is not driven by known agent failures.
+生成的数据集在人工评审确认前都只是候选集。
+本脚本刻意加载原始 chunk 而非模型输出，使题目选择不受已知 agent 失败案例驱动。
 """
 from __future__ import annotations
 
@@ -100,7 +99,7 @@ def S(
     }
 
 
-# Reused source-audited facts.
+# 复用的、已通过来源审计的事实。
 MOUTAI_SALES_2024 = F(
     "贵州茅台", "600519", 2024, "销售费用", "5639300059.49", "元",
     "5,639,300,059.49元", "600519-2024", 8, "600519-2024_chunk_12")
@@ -444,11 +443,10 @@ def expected_docs(facts: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def literal_index(content: str, literal: str) -> int | None:
-    """Raw character index of a literal inside a chunk.
+    """字面量在 chunk 中的原始字符下标。
 
-    Tolerates whitespace inside the literal: PDF extraction splits long
-    figures ("1,422, 602") and body prose separates a number from its unit
-    ("507.45 亿元").
+    容忍字面量内部含空白：PDF 抽取会把长数字拆开（"1,422, 602"），
+    正文也会把数字与单位分开（"507.45 亿元"）。
     """
     if literal and literal in content:
         return content.index(literal)
@@ -463,7 +461,7 @@ def literal_index(content: str, literal: str) -> int | None:
 
 def locate_fact_literal(content: str,
                         fact: dict[str, Any]) -> tuple[int, str] | None:
-    """Locate the literal form of a fact that actually occurs in its chunk."""
+    """定位某条事实在其 chunk 中实际出现的字面量形式。"""
     candidates = [str(fact["value"]), fact["display"]]
     try:
         number = float(fact["value"])

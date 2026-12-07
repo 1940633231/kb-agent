@@ -1,4 +1,4 @@
-"""Graph-level regressions for pre-retrieval routing."""
+"""检索前路由的 Graph 级回归测试。"""
 from __future__ import annotations
 
 import sys

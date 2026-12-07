@@ -1,4 +1,4 @@
-"""Routing-ablation runner configuration and summary regressions."""
+"""路由消融运行器的配置与汇总回归测试。"""
 from __future__ import annotations
 
 import sys

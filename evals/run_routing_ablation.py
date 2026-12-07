@@ -1,8 +1,8 @@
-"""Run the 120-question pre-retrieval routing ablation.
+"""运行 120 题的检索前路由消融。
 
-L2, L3a, and L3b share one hybrid/rerank service so model loading happens once.
-Formal runs write the four official reports; ``--limit`` runs use ``_debug``
-filenames and never touch the formal reports or layer matrix.
+L2、L3a、L3b 共用一个 hybrid/rerank service，因此模型只加载一次。
+正式运行写出四份官方报告；``--limit`` 运行使用 ``_debug`` 文件名，
+绝不改动正式报告或层矩阵。
 """
 from __future__ import annotations
 
@@ -398,7 +398,7 @@ def reusable_report(path: Path, layer: str, manifest: Dict[str, Any],
                     top_k: int, route_candidate_limit: int,
                     temporary: bool,
                     question_count: int) -> Optional[Dict[str, Any]]:
-    """Load an existing report only when it matches the current contract."""
+    """仅当已有报告与当前约定一致时才加载它。"""
     if not path.exists():
         return None
     try:
@@ -422,7 +422,7 @@ def reusable_report(path: Path, layer: str, manifest: Dict[str, Any],
 def update_official_layer_matrix(
         reports: Dict[str, Dict[str, Any]],
         path: Optional[Path] = None) -> Path:
-    """Rebuild the matrix from the current 120-question ablation only."""
+    """仅基于当前 120 题消融重建层矩阵。"""
     path = path or REPORTS / "layer_matrix.json"
     first = reports["L2"]
     question_types: Dict[str, int] = {}
@@ -494,7 +494,7 @@ def main() -> int:
             pending.append(layer)
 
     if pending:
-        # One service instance is reused across every pending layer.
+        # 所有待跑层复用同一个 service 实例。
         service = rag.build_service(
             strategy="recursive", mode="hybrid", use_rerank=True)
         for layer in pending:

@@ -1,4 +1,4 @@
-"""P2 context-budget regression over the 50-question golden set."""
+"""P2 上下文预算回归：在 50 题 golden set 上评估。"""
 from __future__ import annotations
 
 import json

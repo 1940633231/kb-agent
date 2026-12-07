@@ -1,4 +1,4 @@
-"""Run the P1 claim-audit contamination set and write a reproducible report."""
+"""运行 P1 claim 审计污染用例集，并写出可复现的报告。"""
 from __future__ import annotations
 
 import hashlib

@@ -1,4 +1,4 @@
-"""Scaled generation runner configuration and service-reuse regressions."""
+"""规模化生成运行器配置与服务复用的回归测试。"""
 from __future__ import annotations
 
 import sys

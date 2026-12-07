@@ -1,4 +1,4 @@
-"""kb-agent adapters for the standalone rag-eval platform."""
+"""面向独立 rag-eval 平台的 kb-agent 适配器。"""
 
 from __future__ import annotations
 
@@ -143,7 +143,7 @@ def _build_service(
     use_rerank: bool,
     retrieval_only: bool,
 ):
-    """Build RAGService without requiring LLM config for retrieval-only runs."""
+    """构建 RAGService：仅检索运行时无需 LLM 配置。"""
     from app.rag.service import RAGService
 
     config = rag.build_config()
@@ -158,7 +158,7 @@ def _build_service(
 
 
 class KbAgentRetrievalAdapter:
-    """Retrieval-only adapter using rag_adapter.rag.retrieve()."""
+    """仅检索适配器，使用 rag_adapter.rag.retrieve()。"""
 
     capabilities = {"retrieval", "latency"}
 
@@ -253,7 +253,7 @@ class KbAgentRetrievalAdapter:
 
 
 class KbAgentVectorRetrievalAdapter(KbAgentRetrievalAdapter):
-    """Deterministic local smoke: FAISS vector retrieval, no rerank."""
+    """确定性本地冒烟：FAISS 向量检索，不做重排。"""
 
     def __init__(self, service: Any | None = None):
         super().__init__(
@@ -264,7 +264,7 @@ class KbAgentVectorRetrievalAdapter(KbAgentRetrievalAdapter):
 
 
 class KbAgentL3Adapter:
-    """Adapter for the kb-agent L3 self-correction graph."""
+    """kb-agent L3 自纠错图的适配器。"""
 
     capabilities = {"retrieval", "generation", "agent", "citation", "latency"}
 
@@ -465,7 +465,7 @@ class KbAgentL3Adapter:
 
 
 class KbAgentL3VectorAdapter(KbAgentL3Adapter):
-    """Deterministic L3 orchestration with vector retrieval and no LLM."""
+    """确定性的 L3 编排：向量检索且不调用 LLM。"""
 
     def __init__(self, service: Any | None = None):
         super().__init__(
@@ -479,7 +479,7 @@ class KbAgentL3VectorAdapter(KbAgentL3Adapter):
 
 
 class KbAgentAnswerJudge:
-    """Bridge the existing kb-agent AnswerJudge into rag-eval's judge protocol."""
+    """把现有 kb-agent AnswerJudge 桥接到 rag-eval 的 judge 协议。"""
 
     name = "kb-agent-answer-judge"
     prompt_version = "kb-agent-answer-judge-v1"

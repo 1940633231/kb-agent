@@ -1,4 +1,4 @@
-"""Regression gates only fail when higher-is-better metrics degrade."""
+"""回归门禁仅在越高越好的指标退化时失败。"""
 from __future__ import annotations
 
 import json

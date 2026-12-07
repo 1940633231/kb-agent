@@ -1,4 +1,4 @@
-"""P3 scaled golden-set structure and evidence-contract tests."""
+"""P3 规模化 golden set 结构与证据契约测试。"""
 from __future__ import annotations
 
 import json

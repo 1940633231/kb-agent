@@ -1,4 +1,4 @@
-"""Build the 120-question scaled evaluation set from indexed corpus chunks."""
+"""从已索引的语料 chunk 构建 120 题的 scaled 评估集。"""
 from __future__ import annotations
 
 import hashlib
@@ -149,7 +149,7 @@ def page_text_entries(document_id: str, chunks: list[dict],
 
 def revenue_candidates_from_text(
         text: str, page_index: int) -> list[tuple[int, int, int, str, str, str]]:
-    """Select exact revenue rows from main data or consolidated statements."""
+    """从主要会计数据或合并报表中选出精确的营业收入行。"""
     has_main = "主要会计数据" in text
     has_consolidated = any(marker in text for marker in (
         "合并利润表", "合并及银行利润表", "合并及公司利润表"))

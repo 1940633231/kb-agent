@@ -1,4 +1,4 @@
-"""P1 offline contamination set: hard recall and clean-answer false positives."""
+"""P1 离线污染集：硬性违规召回率与干净答案的误报。"""
 from __future__ import annotations
 
 import json

@@ -1,9 +1,8 @@
-"""Evidence obligations: check every required company/year/metric explicitly.
+"""证据义务：逐项检查每个必需的公司/年份/指标。
 
-The legacy grader answers "is coverage high enough?". That can still pass when a
-multi-company or multi-year answer has the right total number of hits but is
-missing one required slot. This module turns the question into a small contract
-and grades each obligation independently.
+旧的评分器只回答“覆盖率是否够高？”。当多公司或多年份答案的总命中数正确、
+却缺少某个必需槽位时，它仍可能判通过。本模块把问题转成一份小契约，
+并对每项义务独立评分。
 """
 from __future__ import annotations
 
@@ -83,7 +82,7 @@ class EvidenceObligation:
 
 @dataclass(frozen=True)
 class RetrievalRoute:
-    """A pre-retrieval route scoped to one company/year document set."""
+    """检索前路由：限定到某个公司/年份的文档集合。"""
 
     query_id: str
     query: str
@@ -92,12 +91,11 @@ class RetrievalRoute:
     company: Optional[str] = None
     year: Optional[int] = None
     metrics: tuple[str, ...] = field(default_factory=tuple)
-    #: Retrieval-only text. ``query`` keeps the original question so route
-    #: semantics, retry rewriting and report output stay unchanged.
+    #: 仅用于检索的文本。``query`` 保留原始问题，使 route 语义、
+    #: 重试改写与报告输出保持不变。
     search_query: Optional[str] = None
-    #: True only when the question has no company/year facet and falls back to
-    #: the legacy all-corpus query. A routed company/year with no matching
-    #: document is intentionally different: it must not search the whole corpus.
+    #: 仅当问题没有公司/年份 facet、回退到旧的全语料查询时为 True。
+    #: 有公司/年份路由但无匹配文档的情况有意不同：不得检索整个语料。
     unrouted: bool = False
 
     def as_dict(self) -> Dict[str, Any]:
@@ -129,7 +127,7 @@ class RetrievalRoute:
 def _load_document_facets() -> Dict[str, Dict[str, Any]]:
     try:
         registry = json.loads(REPORTS_REGISTRY.read_text(encoding="utf-8"))
-    except Exception:  # noqa: BLE001 - contract still works with hit metadata
+    except Exception:  # noqa: BLE001 - 缺少语料登记时仍可用命中元数据
         return {}
     facets: Dict[str, Dict[str, Any]] = {}
     for entry in registry.get("documents") or []:
@@ -228,10 +226,10 @@ def build_initial_routes(
         obligations: Iterable[EvidenceObligation | Dict[str, Any]],
         facets: Optional[Dict[str, Any]] = None
         ) -> List[RetrievalRoute]:
-    """Group non-refusal obligations by company/year and bind document IDs.
+    """把非拒答义务按公司/年份分组并绑定文档 ID。
 
-    The route order follows the obligation order (company-major, year-minor),
-    which keeps traces deterministic and mirrors the evidence contract.
+    路由顺序沿用义务顺序（公司为主、年份为辅），
+    从而保持 trace 的确定性，并与证据契约一致。
     """
     parsed = [
         item if isinstance(item, EvidenceObligation)
@@ -298,7 +296,7 @@ def bind_routes_to_obligations(
         obligations: Iterable[EvidenceObligation | Dict[str, Any]],
         routes: Iterable[RetrievalRoute | Dict[str, Any]],
         ) -> List[Dict[str, Any]]:
-    """Return obligation dicts with their actual route IDs attached."""
+    """返回附带实际 route ID 的义务字典。"""
     parsed_routes = [
         item if isinstance(item, RetrievalRoute)
         else RetrievalRoute.from_dict(item)
@@ -324,7 +322,7 @@ def bind_routes_to_obligations(
 def group_obligations_by_document(
         obligations: Iterable[EvidenceObligation | Dict[str, Any]]
         ) -> Dict[str, List[EvidenceObligation]]:
-    """Map each mapped annual-report document to its required obligations."""
+    """把每个已映射的年报文档对应到其必需义务。"""
     groups: Dict[str, List[EvidenceObligation]] = {}
     for item in obligations or []:
         obligation = (
@@ -345,7 +343,7 @@ def route_for_missing_obligations(
         routes: Iterable[RetrievalRoute | Dict[str, Any]],
         rewritten_queries: Optional[Sequence[str]] = None,
         ) -> List[RetrievalRoute]:
-    """Keep the original document scope and retry only missing slots."""
+    """保持原有文档范围，只重试缺失的槽位。"""
     missing = [
         item if isinstance(item, EvidenceObligation)
         else EvidenceObligation.from_dict(item)
@@ -425,11 +423,10 @@ def _kind_for_question(question: str, company_count: int,
 
 def _metrics_by_company(question: str, companies: List[str],
                         metrics: List[str]) -> Dict[str, List[str]]:
-    """Assign metrics to the company clause they appear in.
+    """把指标分配到它所在的公司子句。
 
-    A cross-company question can pair different metrics with different
-    companies (e.g. "A 的研发费用与 B 的研发投入合计"). A full cartesian
-    product would demand four slots instead of the two actually requested.
+    跨公司问题可能把不同指标与不同公司配对（例如“A 的研发费用与 B 的研发投入合计”）。
+    若做完整笛卡尔积，会要求四个槽位，而实际只请求了两个。
     """
     if len(companies) <= 1 or len(metrics) <= 1:
         return {company: list(metrics) for company in companies}
@@ -456,13 +453,11 @@ def _metrics_by_company(question: str, companies: List[str],
 
 
 def _contract_metrics(question: str, metrics: Sequence[str]) -> List[str]:
-    """Drop unsupported clauses while preserving meaningful metric qualifiers.
+    """丢弃不支持的子句，同时保留有意义的指标限定词。
 
-    ``extract_facets`` intentionally keeps unknown terms such as "茅台酒" so the
-    evidence contract can retain a product qualifier.  The same fallback also
-    captures conversational clauses ("另外给出苹果公司") and market-data asks
-    that cannot be supplied by an annual report.  Those terms must not be
-    merged into an otherwise valid financial metric.
+    ``extract_facets`` 会有意保留诸如“茅台酒”这样的未知词，以便证据契约
+    能保留产品限定词。同样的回退也会捕获口语化子句（“另外给出苹果公司”）
+    以及年报无法提供的行情类请求。这些词不得被合并进本来有效的财务指标。
     """
     cleaned: List[str] = []
     for metric in metrics or []:
@@ -473,8 +468,7 @@ def _contract_metrics(question: str, metrics: Sequence[str]) -> List[str]:
             continue
         if text.endswith("公司"):
             continue
-        # A non-corpus entity immediately followed by a year is a conversational
-        # clause, not a metric qualifier ("字节跳动2024年研发费用").
+        # 语料之外的实体紧跟年份时属于口语化子句，不是指标限定词（“字节跳动2024年研发费用”）。
         if re.search(
                 re.escape(text) + r"\s*20\d{2}\s*年", question or ""):
             continue
@@ -514,7 +508,7 @@ def scope_supported_by_corpus(
         question: str,
         facets: Optional[Dict[str, List[str]]] = None
         ) -> bool:
-    """Whether the named company/year combination exists in the corpus."""
+    """问题点名的公司/年份组合是否存在于语料中。"""
     facets = facets or extract_facets(question)
     companies = [str(item) for item in facets.get("companies") or []]
     years = [int(item) for item in facets.get("years") or []]
@@ -532,7 +526,7 @@ def scope_supported_by_corpus(
 def build_obligations(question: str,
                       facets: Optional[Dict[str, List[str]]] = None
                       ) -> List[EvidenceObligation]:
-    """Derive one required evidence slot per company/year/metric combination."""
+    """为每个公司/年份/指标组合推导一个必需证据槽位。"""
     facets = facets or extract_facets(question)
     companies = [str(item) for item in facets.get("companies") or []]
     years = [int(item) for item in facets.get("years") or []]
@@ -673,13 +667,11 @@ def hit_matches_obligation(hit: Dict[str, Any],
 
 def obligation_match_quality(hit: Dict[str, Any],
                              obligation: EvidenceObligation) -> float | None:
-    """Rank an already-matching chunk by metric/table-row evidence quality.
+    """按指标/表格行的证据质量给已匹配的 chunk 排序。
 
-    A document can contain the requested metric in several tables or prose
-    sections.  The first coarse match is not necessarily the precise row the
-    answer needs.  Prefer the requested metric spelling over an alias, a
-    table-like local context, a short metric-to-number distance, and finally an
-    earlier source offset as the deterministic tie-breaker.
+    同一份文档可能在多张表格或正文段落里包含所需指标。首次粗匹配未必是
+    答案所需的精确行。优先使用问题中的指标写法而非别名、类表格的局部上下文、
+    较短的指标到数字距离，最后以更靠前的原文偏移作为确定性的并列取舍。
     """
     if not hit_matches_obligation(hit, obligation):
         return None
@@ -730,12 +722,11 @@ def _route_ids(hit: Dict[str, Any]) -> List[str]:
 
 def _ambiguous_calibers(hits: List[Dict[str, Any]],
                         metric: Optional[str]) -> Dict[str, Any]:
-    """Flag only repeated metric mentions that carry different explicit calibers.
+    """只标记那些带有不同显式口径的重复指标提及。
 
-    A normal table row often contains current and prior-year columns. Those are
-    not ambiguous by themselves. We require the same metric to appear at least
-    twice in one chunk, with different statement/segment labels in the nearby
-    text, before treating the obligation as ambiguous.
+    普通表格行常同时包含本期与上年列，这本身并不构成歧义。
+    我们要求同一指标在同一 chunk 中至少出现两次，且附近文本带有不同的
+    报表/分部标识，才把该义务视为有歧义。
     """
     metric_text = normalize(metric or "")
     if not metric_text:
@@ -884,14 +875,12 @@ def preserve_obligation_evidence(
         route_hits: Iterable[Dict[str, Any]],
         obligations: Iterable[EvidenceObligation | Dict[str, Any]]
         ) -> tuple[List[Dict[str, Any]], List[str]]:
-    """Append route candidates that satisfy obligations lost by global top-k.
+    """追加能满足被全局 top-k 丢掉的义务的 route 候选。
 
-    The reranker operates on a globally truncated pool. A route can therefore
-    contain the best chunk for an obligation while that chunk falls outside the
-    merged top-k.  Global coverage alone is insufficient: another chunk in the
-    same document may mention the metric in prose and still not contain the
-    exact table row.  Keep one route-ranked candidate per obligation, even when
-    the current global hits are already considered "covered".
+    重排器在全局截断的候选池上工作，因此某条 route 可能包含某项义务的最佳
+    chunk，而该 chunk 落在合并 top-k 之外。仅有全局覆盖并不够：同一文档里
+    另一个 chunk 可能在正文中提到该指标，却并不包含精确的表格行。
+    每项义务都保留一个按 route 排序的候选，即便当前全局命中已被视为“已覆盖”。
     """
     parsed = [
         item if isinstance(item, EvidenceObligation)
@@ -929,10 +918,8 @@ def preserve_obligation_evidence(
                     obligation_match_quality(candidate, obligation) or 0.0
                 ),
             )
-            # Keep both the route's first coarse match and the highest-quality
-            # table-row candidate.  Replacing the former outright caused
-            # regressions when two overlapping chunks both represented valid
-            # evidence for different calibers.
+            # 同时保留 route 的首个粗匹配和最高质量的表格行候选。
+            # 直接替换前者曾引发回退：两个重叠的 chunk 各自代表不同口径的有效证据。
             selected = [candidates[0]]
             if (
                 str(best.get("chunk_id") or best.get("vector_id"))

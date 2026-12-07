@@ -569,7 +569,7 @@ def build_nodes(runtime: Any) -> Dict[str, Any]:
         return update
 
     def verify_answer(state: Dict[str, Any]) -> Dict[str, Any]:
-        """Audit claims after generation and repair only hard-violation spans."""
+        """生成后审计 Claim，只修复硬违规的文本片段。"""
         answer = state.get("answer")
         citations = state.get("citations") or []
         chunks = state.get("context_chunks") or []
@@ -805,7 +805,7 @@ def route_after_understand(state: Dict[str, Any]) -> str:
 
 
 def make_route_after_generate(runtime: AgentRuntime):
-    """Route review needs without letting config bypass hard Claim failures."""
+    """路由审核需求，但不让配置绕过 Claim 硬违规失败。"""
     def route(state: Dict[str, Any]) -> str:
         if not state.get("needs_human_review"):
             return "remember_preference"
