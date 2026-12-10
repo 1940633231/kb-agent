@@ -115,6 +115,17 @@ COMPANY_ALIASES = _load_company_aliases(COMPANIES)
 # 纯寒暄/无信息量的输入：没有可检索的要素，直接走"不检索"分支
 CHITCHAT = ("你好", "您好", "谢谢", "感谢", "在吗", "再见", "嗨", "hello", "hi", "hey")
 
+# 年报相关问题的显式特征。未命中公司、年份或这些词的问题走直接回答，
+# 不再把任意未知关键词都当作知识库问题。
+ANNUAL_REPORT_MARKERS = (
+    "年报", "年度报告", "财报", "财务报告", "财务数据", "公告", "披露",
+    "上市公司", "主要会计数据", "合并利润表", "母公司利润表", "审计报告",
+    "营业收入", "营业总收入", "营收", "利润", "每股收益", "分红", "派息",
+    "股息", "毛利率", "净利率", "资产负债率", "总资产", "净资产", "现金流",
+    "研发投入", "研发费用", "销售费用", "管理费用", "财务费用", "员工人数",
+    "主营业务", "ROE", "净资产收益率", "不良贷款率", "资本充足率",
+)
+
 
 def normalize(text: str) -> str:
     """去掉空白与千分位分隔符，便于跨换行/跨列的片段匹配。"""
@@ -283,11 +294,12 @@ def extract_facets(question: str) -> Dict[str, List[str]]:
 
 
 def needs_knowledge_base(question: str) -> bool:
-    """是否需要走知识库检索：有年份/公司，或有非寒暄的指标关键词。"""
+    """是否年报相关问题：有年份、公司或明确的财务/年报特征。"""
     facets = extract_facets(question)
     if facets["years"] or facets["companies"]:
         return True
-    return any(keyword not in CHITCHAT for keyword in facets["keywords"])
+    text = normalize(question)
+    return any(normalize(marker) in text for marker in ANNUAL_REPORT_MARKERS)
 
 
 def _evidence_text(hits: Iterable[Dict]) -> str:

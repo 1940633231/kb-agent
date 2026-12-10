@@ -94,6 +94,21 @@ def test_ask_returns_answer_with_citations(client):
     assert response.headers["X-Request-Id"]
 
 
+def test_non_annual_question_answers_without_retrieval():
+    context = build_context()
+    context.service._pipeline.generator.answer = "我可以回答年报和相关企业问题。"
+
+    with TestClient(create_app(context)) as test_client:
+        body = test_client.post(
+            "/ask", json={"question": "今天天气怎么样？",
+                          "thread_id": "direct-1"}).json()
+
+    assert body["status"] == "answered_direct"
+    assert body["answer"] == "我可以回答年报和相关企业问题。"
+    assert body["citations"] == []
+    assert context.service._pipeline.retriever.queries == []
+
+
 def test_ask_stream_emits_progress_token_and_answer(client):
     with client.stream("POST", "/ask/stream", json={"question": QUESTION,
                                                     "thread_id": "s-1"}) as resp:

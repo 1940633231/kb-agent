@@ -2,6 +2,7 @@
 
 流程：
     START → understand_query ─(需要检索?)→ retrieve_knowledge → grade_retrieval
+                             ─(不需要检索)→ direct_answer
           → decide_next_step ─(证据不足且未超限)→ rewrite_query → retrieve_knowledge
                              ─(证据充分 / 超限后带保留作答)→ generate_answer
                              ─(无任何证据)→ finalize_response
@@ -46,8 +47,9 @@ def build_graph(runtime: AgentRuntime, checkpointer: Optional[Any] = None,
     builder.add_conditional_edges("understand_query", route_after_understand, {
         "retrieve_knowledge": "retrieve_knowledge",
         "remember_preference": "remember_preference",
-        "finalize_response": "finalize_response",
+        "direct_answer": "direct_answer",
     })
+    builder.add_edge("direct_answer", "finalize_response")
     builder.add_edge("retrieve_knowledge", "grade_retrieval")
     builder.add_edge("grade_retrieval", "decide_next_step")
     builder.add_conditional_edges("decide_next_step", route_after_decide, {

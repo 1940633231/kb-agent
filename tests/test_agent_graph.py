@@ -15,7 +15,8 @@ sys.path.insert(0, str(PROJECT_ROOT))
 pytest.importorskip("app.core.config", reason="需要 production-rag（app 包）")
 
 from agent import graph as agent_graph  # noqa: E402
-from agent.grading import extract_facets, grade_evidence  # noqa: E402
+from agent.grading import (extract_facets, grade_evidence,  # noqa: E402
+                           needs_knowledge_base)
 from agent.nodes import (OUT_OF_SCOPE, PENDING_REVIEW,  # noqa: E402
                          REFUSAL_NO_EVIDENCE)
 from agent.review import pending_review, resume_review  # noqa: E402
@@ -259,6 +260,11 @@ def test_short_question_skips_retrieval():
     assert result["status"] == "out_of_scope"
     assert result["answer"] == OUT_OF_SCOPE
     assert service._pipeline.retriever.queries == []
+
+
+def test_weather_question_does_not_require_knowledge_base():
+    assert needs_knowledge_base("今天天气怎么样？") is False
+    assert needs_knowledge_base("贵州茅台2023年营业收入是多少？") is True
 
 
 def test_trace_accumulates_across_nodes():

@@ -52,6 +52,13 @@ REJECTED_ANSWER = "该回答未通过人工审核，已驳回，不作为最终�
 MEMORY_ACK = "已记录这条长期偏好，后续会话会默认遵循。"
 MEMORY_UNAVAILABLE = ("识别到这是一条长期偏好，但当前线程没有配置长期记忆存储（Store），"
                       "本次未写入。")
+DIRECT_ANSWER_UNAVAILABLE = "当前未配置生成模型，无法直接回答该问题。"
+
+DIRECT_ANSWER_SYSTEM = (
+    "你是企业年报知识库助手。当前问题不是年报相关问题，请结合对话历史直接、简洁地回答。"
+    "不要编造文件名、页码或引用。如果用户实际在询问公司年报、财务数据或需要知识库证据，"
+    "请明确说明需要先检索资料。"
+)
 
 UNCERTAIN_CLAUSE = (
     "本次检索证据未通过完整性校验。如果上下文不足以回答，请明确说明"
@@ -540,6 +547,54 @@ def build_nodes(runtime: Any) -> Dict[str, Any]:
                        "memories_used": len(state.get("memories") or [])}],
         }
 
+    def direct_answer(state: Dict[str, Any]) -> Dict[str, Any]:
+        """非年报问题：不检索，直接使用生成模型回答。"""
+        if not runtime.generate_answers:
+            return {
+                "answer": None,
+                "status": "out_of_scope",
+                "trace": [{"node": "direct_answer", "skipped": "generate_disabled"}],
+            }
+
+        generator = getattr(runtime.pipeline, "generator", None)
+        if generator is None:
+            return {
+                "answer": DIRECT_ANSWER_UNAVAILABLE,
+                "status": "direct_answer_unavailable",
+                "trace": [{"node": "direct_answer", "skipped": "generator_unavailable"}],
+            }
+
+        system_prompt = DIRECT_ANSWER_SYSTEM
+        memory_block = format_memories(state.get("memories") or [])
+        if memory_block:
+            system_prompt += "\n" + memory_block
+        messages = [{"role": "system", "content": system_prompt}]
+        messages.extend(_history(state.get("messages")))
+        messages.append({"role": "user", "content": state["question"]})
+
+        writer = _stream_writer(runtime)
+        if writer is not None and hasattr(generator, "stream_generate"):
+            parts: List[str] = []
+            for chunk in generator.stream_generate(messages):
+                if chunk:
+                    parts.append(chunk)
+                    writer({"type": "token", "text": chunk})
+            answer = "".join(parts)
+        else:
+            answer = generator.generate(messages)
+        if not (answer or "").strip():
+            answer = DIRECT_ANSWER_UNAVAILABLE
+
+        return {
+            "answer": answer,
+            "citations": [],
+            "context_chunks": [],
+            "status": "answered_direct",
+            "trace": [{"node": "direct_answer", "answer_len": len(answer),
+                       "retrieval_skipped": True,
+                       "memories_used": len(state.get("memories") or [])}],
+        }
+
     def remember_preference(state: Dict[str, Any]) -> Dict[str, Any]:
         """把"跨会话仍然成立"的输入写进 Store；兼作记忆写入请求的应答节点。"""
         update: Dict[str, Any] = {
@@ -789,6 +844,7 @@ def build_nodes(runtime: Any) -> Dict[str, Any]:
         "decide_next_step": decide_next_step,
         "rewrite_query": rewrite_query,
         "generate_answer": generate_answer,
+        "direct_answer": direct_answer,
         "verify_answer": verify_answer,
         "remember_preference": remember_preference,
         "human_review": human_review,
@@ -801,7 +857,7 @@ def route_after_understand(state: Dict[str, Any]) -> str:
         return "remember_preference"
     if state.get("needs_retrieval", True):
         return "retrieve_knowledge"
-    return "finalize_response"
+    return "direct_answer"
 
 
 def make_route_after_generate(runtime: AgentRuntime):
